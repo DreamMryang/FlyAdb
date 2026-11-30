@@ -34,7 +34,7 @@ jobs:
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
             mkdir -p keystore
-            echo "$KEYSTORE_BASE64" | base64 -d > keystore/release-keystore.jks
+            echo "$KEYSTORE_BASE64" | base64 -d > keystore/FlyAdb-release-keystore.jks
             printf "KEYSTORE_STORE_PASSWORD=%s\nKEYSTORE_KEY_ALIAS=%s\nKEYSTORE_KEY_PASSWORD=%s\n" \
               "$KEYSTORE_STORE_PASSWORD" "$KEYSTORE_KEY_ALIAS" "$KEYSTORE_KEY_PASSWORD" >> local.properties
           fi
