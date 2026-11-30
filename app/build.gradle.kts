@@ -114,6 +114,10 @@ android {
     }
 }
 
+base {
+    archivesName.set("FlyAdb-v${android.defaultConfig.versionName}")
+}
+
 dependencies {
     implementation(project(":core"))
     implementation(project(":scrcpy"))
