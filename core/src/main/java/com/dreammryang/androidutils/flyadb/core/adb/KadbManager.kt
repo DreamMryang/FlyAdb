@@ -7,6 +7,7 @@ import com.dreammryang.androidutils.flyadb.core.CoreServices
 import com.dreammryang.androidutils.flyadb.core.R
 import com.dreammryang.androidutils.flyadb.core.i18n.appString
 import com.dreammryang.androidutils.flyadb.core.model.AdbOperationResult
+import com.dreammryang.androidutils.flyadb.core.model.ApkInstallOptions
 import com.dreammryang.androidutils.flyadb.core.model.AppInfo
 import com.dreammryang.androidutils.flyadb.core.model.DeviceInfo
 import com.dreammryang.androidutils.flyadb.core.model.RemoteFileEntry
@@ -20,9 +21,11 @@ import java.io.EOFException
 import java.io.File
 import java.net.SocketTimeoutException
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.awaitCancellation
@@ -37,6 +40,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
+import okio.Source
 import okio.source
 
 /**
@@ -487,11 +491,78 @@ class KadbManager {
         }
 
     /**
-     * 安装本地 APK 文件到远端设备，可选回调推送进度。
+     * 安装本地 APK 文件到远端设备，可选参数与进度回调。
      */
     suspend fun install(
         apkFile: File,
+        options: ApkInstallOptions = ApkInstallOptions(),
         onProgress: ((transferred: Long, total: Long) -> Unit)? = null,
+    ): AdbOperationResult<Unit> =
+        install(
+            source = apkFile.source(),
+            totalBytes = apkFile.length(),
+            options = options,
+            onProgress = onProgress,
+        )
+
+    /**
+     * 通过 Okio [Source] 流式安装 APK 到远端设备，避免不必要的本地二次拷贝。
+     */
+    suspend fun install(
+        source: Source,
+        totalBytes: Long,
+        options: ApkInstallOptions = ApkInstallOptions(),
+        onProgress: ((transferred: Long, total: Long) -> Unit)? = null,
+    ): AdbOperationResult<Unit> =
+        withContext(Dispatchers.IO) {
+            val kadb =
+                activeKadb
+                    ?: run {
+                        runCatching { source.close() }
+                        return@withContext AdbOperationResult.Failure(
+                            message = appString(R.string.kadb_not_connected),
+                            suggestion = appString(R.string.kadb_connect_before_install_suggestion),
+                        )
+                    }
+
+            val cancelHandle =
+                currentCoroutineContext()[Job]?.invokeOnCompletion { cause ->
+                    if (cause is CancellationException) {
+                        runCatching { source.close() }
+                    }
+                }
+            try {
+                operationCatching {
+                    source.use { raw ->
+                        val counted =
+                            if (onProgress == null) raw else CountingSource(raw, totalBytes, onProgress)
+                        kadb.install(counted, totalBytes, *options.toAdbFlags())
+                    }
+                    AdbOperationResult.Success(Unit)
+                }
+                    .getOrElse { error ->
+                        currentCoroutineContext().ensureActive()
+                        AdbOperationResult.Failure(
+                            message = appString(R.string.kadb_apk_install_failed),
+                            suggestion =
+                                adbFailureSuggestion(
+                                    error = error,
+                                    fallback = appString(R.string.kadb_apk_install_fallback_suggestion),
+                                ),
+                            cause = error,
+                        )
+                    }
+            } finally {
+                cancelHandle?.dispose()
+            }
+        }
+
+    /**
+     * 安装多包 APK（Split APKs）到远端设备。
+     */
+    suspend fun installMultiple(
+        apkFiles: List<File>,
+        options: ApkInstallOptions = ApkInstallOptions(),
     ): AdbOperationResult<Unit> =
         withContext(Dispatchers.IO) {
             val kadb =
@@ -502,15 +573,12 @@ class KadbManager {
                     )
 
             operationCatching {
-                val total = apkFile.length()
-                apkFile.source().use { raw ->
-                    val source =
-                        if (onProgress == null) raw else CountingSource(raw, total, onProgress)
-                    kadb.install(source, total)
-                }
+                require(apkFiles.isNotEmpty()) { appString(R.string.kadb_apk_install_failed) }
+                kadb.installMultiple(apkFiles, *options.toAdbFlags())
                 AdbOperationResult.Success(Unit)
             }
                 .getOrElse { error ->
+                    currentCoroutineContext().ensureActive()
                     AdbOperationResult.Failure(
                         message = appString(R.string.kadb_apk_install_failed),
                         suggestion =

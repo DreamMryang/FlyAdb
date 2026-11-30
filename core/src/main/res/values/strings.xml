@@ -119,7 +119,7 @@
     <string name="local_apps_refresh_desc">Refresh local apps</string>
     <string name="local_apps_search_label">Search local apps</string>
     <string name="local_apps_user_apps_title">User apps</string>
-    <string name="local_apps_list_desc_format">%1$d total, only launchable single-APK apps are supported</string>
+    <string name="local_apps_list_desc_format">%1$d launchable user apps (supports single &amp; split APKs)</string>
     <string name="local_apps_empty_title">No apps to show</string>
     <string name="local_apps_empty_message">No user apps were found, or the current search has no results.</string>
     <string name="local_apps_install_unsupported">Unsupported</string>
@@ -560,7 +560,7 @@
 
     <!-- ViewModel operation status: Install APK -->
     <string name="install_wrong_file_type">File type may be incorrect</string>
-    <string name="install_select_apk_hint">Please choose an installation package ending in .apk.</string>
+    <string name="install_select_apk_hint">Please choose an installation package (.apk, .apks, or .xapk).</string>
     <string name="install_no_apk_selected">No APK selected</string>
     <string name="install_select_local_apk_hint">Please choose a local APK file first.</string>
     <string name="install_preparing">Preparing APK file</string>
@@ -757,11 +757,11 @@
     <string name="settings_developer_options_title">Developer options</string>
     <string name="settings_developer_options_enabled">Enabled</string>
     <string name="settings_developer_options_disabled">Not enabled</string>
-    <string name="settings_developer_guide_title">Enable Developer Options</string>
-    <string name="settings_developer_guide_desc">Developer options are not enabled on this device yet. Follow these steps to turn them on for wireless/USB debugging:</string>
-    <string name="settings_developer_guide_steps">1. Tap \"Go to About phone\" below.\n2. Find \"Build number\" (or OS/software version) and tap it 7 times.\n3. Enter your lock screen PIN if prompted until \"You are now a developer!\" appears.\n4. Return to FlyAdb to jump directly into Developer options.</string>
+    <string name="settings_developer_guide_title">Developer Options Guide</string>
+    <string name="settings_developer_guide_desc">If Developer options are already enabled, tap \"Go to Developer options\" below. Otherwise, follow these steps to turn them on:</string>
+    <string name="settings_developer_guide_steps">1. Tap \"Go to About phone\" below.\n2. Find \"Build number\" (or OS/software version) and tap it 7 times.\n3. Enter your lock screen PIN if prompted until \"You are now a developer!\" appears.\n4. Return to FlyAdb and tap \"Go to Developer options\".</string>
     <string name="settings_developer_guide_go_about">Go to About phone</string>
-    <string name="settings_developer_guide_try_open">Try opening anyway</string>
+    <string name="settings_developer_guide_try_open">Go to Developer options</string>
     <string name="settings_developer_open_failed">Unable to open Developer options directly. Opened System Settings instead.</string>
     <string name="settings_system_settings_open_failed">Unable to open System Settings on this device.</string>
 
@@ -832,4 +832,14 @@
 
     <!-- UI Refactoring: Logs -->
     <string name="logs_scroll_bottom">Scroll to bottom</string>
+
+    <!-- APK Install Enhancements -->
+    <string name="install_options_title">Install options</string>
+    <string name="install_option_downgrade">Allow downgrade (-d)</string>
+    <string name="install_option_test">Allow test packages (-t)</string>
+    <string name="install_option_grant">Grant runtime permissions (-g)</string>
+    <string name="install_cancelled">Installation cancelled</string>
+    <string name="install_extracting_bundle">Extracting package bundle…</string>
+    <string name="install_installing_split_arg">Installing %1$s (%2$d APKs)</string>
+    <string name="local_apps_split_badge">Split · %1$d APKs</string>
 </resources>

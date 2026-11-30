@@ -234,12 +234,20 @@ internal fun LocalAppCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                val metaText =
+                    buildString {
+                        if (app.versionName.isNotBlank()) {
+                            append(app.versionName)
+                            append(" · ")
+                        }
+                        append(formatSize(app.apkSizeBytes))
+                        if (!app.isSingleApk && app.installable) {
+                            append(" · ")
+                            append(stringResource(R.string.local_apps_split_badge, app.totalApkCount))
+                        }
+                    }
                 Text(
-                    text = if (app.versionName.isBlank()) {
-                        formatSize(app.apkSizeBytes)
-                    } else {
-                        "${app.versionName} · ${formatSize(app.apkSizeBytes)}"
-                    },
+                    text = metaText,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,

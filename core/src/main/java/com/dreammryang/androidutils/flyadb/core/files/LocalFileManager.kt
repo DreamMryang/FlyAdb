@@ -9,7 +9,9 @@ import com.dreammryang.androidutils.flyadb.core.i18n.appString
 import com.dreammryang.androidutils.flyadb.core.model.RemoteFileEntry
 import com.dreammryang.androidutils.flyadb.core.validation.FileNamePolicy
 import java.io.File
+import java.io.InputStream
 import java.util.UUID
+import java.util.zip.ZipInputStream
 
 /**
  * 本机文件系统管理与 SAF URI 读写辅助类。
@@ -104,6 +106,103 @@ class LocalFileManager(
         return fromCursor
             ?: uri.lastPathSegment?.substringAfterLast('/')
             ?: "selected-${System.currentTimeMillis()}"
+    }
+
+    /**
+     * 查询 SAF [Uri] 指向文件的字节大小；若提供方未上报精确大小则返回 `null`。
+     */
+    fun querySize(uri: Uri): Long? {
+        val fromCursor =
+            runCatching {
+                context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+                    val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
+                    if (cursor.moveToFirst() && sizeIndex >= 0 && !cursor.isNull(sizeIndex)) {
+                        cursor.getLong(sizeIndex).takeIf { it > 0L }
+                    } else {
+                        null
+                    }
+                }
+            }.getOrNull()
+        if (fromCursor != null) return fromCursor
+
+        return runCatching {
+            context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { afd ->
+                afd.length.takeIf { it > 0L }
+            }
+        }.getOrNull()
+    }
+
+    /**
+     * 打开 SAF [Uri] 的只读输入流。
+     */
+    fun openInputStream(uri: Uri): InputStream? = context.contentResolver.openInputStream(uri)
+
+    /**
+     * 检查 SAF [Uri] 头部前 4 字节是否符合 ZIP/APK 文件魔数（`PK\x03\x04`）。
+     */
+    fun hasZipHeader(uri: Uri): Boolean =
+        runCatching {
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                val header = ByteArray(4)
+                val read = input.read(header)
+                read == 4 &&
+                    header[0] == 0x50.toByte() &&
+                    header[1] == 0x4B.toByte() &&
+                    header[2] == 0x03.toByte() &&
+                    header[3] == 0x04.toByte()
+            } ?: false
+        }.getOrDefault(false)
+
+    /**
+     * 从 `.apks` / `.xapk` 等 ZIP 安装包归档中解出所有 `.apk` 文件到临时目录。
+     * 若归档内未包含任何 `.apk` 或发生异常会自动清理临时目录。
+     */
+    fun extractApksFromBundle(uri: Uri): List<File> {
+        val taskDir = File(context.cacheDir, "picked/${UUID.randomUUID()}").apply { mkdirs() }
+        val taskCanonical = taskDir.canonicalPath
+        val extracted = mutableListOf<File>()
+        try {
+            val input =
+                context.contentResolver.openInputStream(uri)
+                    ?: error(appString(R.string.files_cannot_read_picked))
+            ZipInputStream(input.buffered()).use { zip ->
+                var index = 0
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    try {
+                        if (!entry.isDirectory && entry.name.endsWith(".apk", ignoreCase = true)) {
+                            val baseName = File(entry.name).name
+                            val safeName = "${index++}_${FileNamePolicy.sanitize(baseName)}"
+                            val target = File(taskDir, safeName)
+                            require(target.canonicalPath.startsWith("$taskCanonical${File.separator}")) {
+                                "Invalid zip entry path: ${entry.name}"
+                            }
+                            target.outputStream().use { output -> zip.copyTo(output) }
+                            extracted += target
+                        }
+                    } finally {
+                        zip.closeEntry()
+                    }
+                }
+            }
+            require(extracted.isNotEmpty()) { appString(R.string.install_wrong_file_type) }
+            // 确保 base.apk 排在首位（若存在）
+            return extracted.sortedBy { !it.name.endsWith("base.apk", ignoreCase = true) }
+        } catch (error: Throwable) {
+            taskDir.deleteRecursively()
+            throw error
+        }
+    }
+
+    /**
+     * 清理应用缓存目录中因异常中断遗留的临时安装/导出/下载文件。
+     */
+    fun cleanupStaleCache() {
+        listOf("picked", "exported-apps", "downloads").forEach { dirName ->
+            runCatching {
+                File(context.cacheDir, dirName).takeIf { it.exists() }?.deleteRecursively()
+            }
+        }
     }
 
     /**

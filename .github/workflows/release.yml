@@ -54,8 +54,25 @@ jobs:
           APK_PATH=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
           cp "$APK_PATH" "FlyAdb-${TAG_NAME}.apk"
 
+      - name: Extract Release Notes from Tag
+        id: release_notes
+        run: |
+          TAG_NAME=${GITHUB_REF_NAME}
+          OBJ_TYPE=$(git cat-file -t "refs/tags/${TAG_NAME}" 2>/dev/null || true)
+          if [ "$OBJ_TYPE" = "tag" ]; then
+            git tag -l --format='%(contents)' "$TAG_NAME" > release_body.md
+            if [ -s release_body.md ]; then
+              echo "has_notes=true" >> "$GITHUB_OUTPUT"
+              echo "body_path=release_body.md" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          echo "has_notes=false" >> "$GITHUB_OUTPUT"
+          echo "body_path=" >> "$GITHUB_OUTPUT"
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           files: FlyAdb-*.apk
-          generate_release_notes: true
+          body_path: ${{ steps.release_notes.outputs.body_path }}
+          generate_release_notes: ${{ steps.release_notes.outputs.has_notes != 'true' }}

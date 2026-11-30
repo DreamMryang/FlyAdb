@@ -7,6 +7,8 @@ data class LocalInstalledApp(
     val versionName: String,
     val isSingleApk: Boolean,
     val apkSizeBytes: Long,
+    val splitPaths: List<String> = emptyList(),
 ) {
-    val installable: Boolean = isSingleApk && apkSizeBytes > 0L
+    val totalApkCount: Int = if (isSingleApk) 1 else 1 + splitPaths.size
+    val installable: Boolean = apkSizeBytes > 0L && (isSingleApk || splitPaths.isNotEmpty())
 }

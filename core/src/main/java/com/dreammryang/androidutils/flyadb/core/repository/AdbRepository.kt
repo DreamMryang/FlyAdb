@@ -12,6 +12,7 @@ import com.dreammryang.androidutils.flyadb.core.i18n.appString
 import com.dreammryang.androidutils.flyadb.core.model.AdbDevice
 import com.dreammryang.androidutils.flyadb.core.model.AdbLinkKind
 import com.dreammryang.androidutils.flyadb.core.model.AdbOperationResult
+import com.dreammryang.androidutils.flyadb.core.model.ApkInstallOptions
 import com.dreammryang.androidutils.flyadb.core.model.AppInfo
 import com.dreammryang.androidutils.flyadb.core.model.ConnectionState
 import com.dreammryang.androidutils.flyadb.core.model.DeviceInfo
@@ -33,6 +34,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import okio.Source
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
@@ -73,7 +75,24 @@ interface AdbRepository {
     /** 将本地 APK 文件安装到远端设备。 */
     suspend fun install(
         apkFile: File,
+        options: ApkInstallOptions = ApkInstallOptions(),
         onProgress: ((transferred: Long, total: Long) -> Unit)? = null,
+    ): AdbOperationResult<Unit>
+
+    /** 通过 Okio [Source] 流式安装 APK 到远端设备。 */
+    suspend fun install(
+        source: Source,
+        totalBytes: Long,
+        targetName: String,
+        options: ApkInstallOptions = ApkInstallOptions(),
+        onProgress: ((transferred: Long, total: Long) -> Unit)? = null,
+    ): AdbOperationResult<Unit>
+
+    /** 将多个拆分 APK（Split APKs）安装到远端设备。 */
+    suspend fun installMultiple(
+        apkFiles: List<File>,
+        targetName: String,
+        options: ApkInstallOptions = ApkInstallOptions(),
     ): AdbOperationResult<Unit>
 
     /** 列出远端设备已安装的应用列表。 */
@@ -448,11 +467,34 @@ class DefaultAdbRepository(
     /** 安装本地 APK 文件。 */
     override suspend fun install(
         apkFile: File,
+        options: ApkInstallOptions,
         onProgress: ((transferred: Long, total: Long) -> Unit)?,
     ): AdbOperationResult<Unit> =
         kadbManager
-            .install(apkFile, onProgress)
+            .install(apkFile, options, onProgress)
             .logFailure(DiagnosticModule.Install, "安装 APK", apkFile.name)
+
+    /** 通过 Okio [Source] 流式安装 APK。 */
+    override suspend fun install(
+        source: Source,
+        totalBytes: Long,
+        targetName: String,
+        options: ApkInstallOptions,
+        onProgress: ((transferred: Long, total: Long) -> Unit)?,
+    ): AdbOperationResult<Unit> =
+        kadbManager
+            .install(source, totalBytes, options, onProgress)
+            .logFailure(DiagnosticModule.Install, "安装 APK", targetName)
+
+    /** 安装多包 APK（Split APKs）。 */
+    override suspend fun installMultiple(
+        apkFiles: List<File>,
+        targetName: String,
+        options: ApkInstallOptions,
+    ): AdbOperationResult<Unit> =
+        kadbManager
+            .installMultiple(apkFiles, options)
+            .logFailure(DiagnosticModule.Install, "安装 Split APK", targetName)
 
     /** 查询远端设备包名列表。 */
     override suspend fun listPackages(): AdbOperationResult<List<AppInfo>> = kadbManager.listPackages()

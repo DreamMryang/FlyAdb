@@ -22,9 +22,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -43,7 +45,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,9 +65,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dreammryang.androidutils.flyadb.core.R
@@ -124,12 +122,10 @@ private fun SettingsContent(
 ) {
     val configuration = LocalConfiguration.current
     val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
     val uriHandler = LocalUriHandler.current
     var language by remember(configuration) { mutableStateOf(AppLanguage.current()) }
     var editing by rememberSaveable { mutableStateOf<SettingField?>(null) }
     var showDeveloperGuideDialog by rememberSaveable { mutableStateOf(false) }
-    var developerOptionsEnabled by remember(context) { mutableStateOf(isDeveloperOptionsEnabled(context)) }
     var languageMenuExpanded by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -137,20 +133,6 @@ private fun SettingsContent(
     val projectUrl = stringResource(R.string.settings_project_url)
     val devOpenFailedMsg = stringResource(R.string.settings_developer_open_failed)
     val systemOpenFailedMsg = stringResource(R.string.settings_system_settings_open_failed)
-
-    DisposableEffect(lifecycleOwner, context) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                val enabledNow = isDeveloperOptionsEnabled(context)
-                developerOptionsEnabled = enabledNow
-                if (enabledNow) {
-                    showDeveloperGuideDialog = false
-                }
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
 
     fun showSettingsSnackbar(message: String) {
         scope.launch {
@@ -312,22 +294,7 @@ private fun SettingsContent(
                     SettingRow(
                         icon = AppIcons.Code,
                         title = stringResource(R.string.settings_developer_options_title),
-                        value = stringResource(
-                            if (developerOptionsEnabled) {
-                                R.string.settings_developer_options_enabled
-                            } else {
-                                R.string.settings_developer_options_disabled
-                            },
-                        ),
-                        onClick = {
-                            val enabledNow = isDeveloperOptionsEnabled(context)
-                            developerOptionsEnabled = enabledNow
-                            if (enabledNow) {
-                                openDeveloperOptions()
-                            } else {
-                                showDeveloperGuideDialog = true
-                            }
-                        },
+                        onClick = { showDeveloperGuideDialog = true },
                     )
                 }
             }
@@ -444,56 +411,46 @@ private fun DeveloperOptionsGuideDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                ) {
-                    OutlinedButton(onClick = onTryOpenDeveloper) {
-                        Text(stringResource(R.string.settings_developer_guide_try_open))
-                    }
-                }
-            }
-        },
-        dismissButton = {
-            OutlinedButton(onClick = onDismiss) {
-                Text(stringResource(R.string.action_cancel))
             }
         },
         confirmButton = {
-            Button(onClick = onGoToAboutPhone) {
-                Text(stringResource(R.string.settings_developer_guide_go_about))
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Button(
+                    onClick = onGoToAboutPhone,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                ) {
+                    Text(stringResource(R.string.settings_developer_guide_go_about))
+                }
+                FilledTonalButton(
+                    onClick = onTryOpenDeveloper,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    ),
+                ) {
+                    Text(stringResource(R.string.settings_developer_guide_try_open))
+                }
+                FilledTonalButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ),
+                ) {
+                    Text(stringResource(R.string.action_cancel))
+                }
             }
         },
     )
-}
-
-@Suppress("DEPRECATION")
-private fun isDeveloperOptionsEnabled(context: Context): Boolean {
-    val resolver = context.contentResolver
-    val globalDevEnabled = runCatching {
-        Settings.Global.getInt(resolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) != 0
-    }.getOrDefault(false)
-    if (globalDevEnabled) return true
-
-    // 部分定制 ROM（如小米 MIUI/HyperOS）可能写入 Secure 表，或仅在开启 USB/无线调试后可识别
-    val secureDevEnabled = runCatching {
-        Settings.Secure.getInt(resolver, Settings.Secure.DEVELOPMENT_SETTINGS_ENABLED, 0) != 0
-    }.getOrDefault(false)
-    if (secureDevEnabled) return true
-
-    val adbEnabled = runCatching {
-        Settings.Global.getInt(resolver, Settings.Global.ADB_ENABLED, 0) != 0
-    }.getOrDefault(false)
-    if (adbEnabled) return true
-
-    val secureAdbEnabled = runCatching {
-        Settings.Secure.getInt(resolver, Settings.Secure.ADB_ENABLED, 0) != 0
-    }.getOrDefault(false)
-    if (secureAdbEnabled) return true
-
-    return runCatching {
-        Settings.Global.getInt(resolver, "adb_wifi_enabled", 0) != 0
-    }.getOrDefault(false)
 }
 
 private fun launchSystemSettings(context: Context, action: String): Boolean {

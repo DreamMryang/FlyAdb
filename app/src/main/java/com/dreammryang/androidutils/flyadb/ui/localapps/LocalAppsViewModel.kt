@@ -13,6 +13,7 @@ import com.dreammryang.androidutils.flyadb.core.localapps.LocalInstalledApp
 import com.dreammryang.androidutils.flyadb.core.model.AdbOperationResult
 import com.dreammryang.androidutils.flyadb.core.model.OperationStatus
 import com.dreammryang.androidutils.flyadb.core.repository.AdbRepository
+import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -105,7 +106,7 @@ class LocalAppsViewModel(
         state.update { snapshot -> snapshot.copy(query = value) }
     }
 
-    /** 将选中的本机应用导出并推送安装到当前已连接的远端设备。 */
+    /** 将选中的本机应用（单包流式直传或 Split 多包安装）安装到当前已连接的远端设备。 */
     fun installToDevice(app: LocalInstalledApp) {
         if (state.value.operationStatus is OperationStatus.Running) return
         if (!app.installable) {
@@ -124,50 +125,24 @@ class LocalAppsViewModel(
         state.update { snapshot ->
             snapshot.copy(
                 operationStatus =
-                    OperationStatus.Running(appString(R.string.common_exporting_arg, app.label))
+                    OperationStatus.Running(
+                        if (app.isSingleApk) {
+                            appString(R.string.common_transferring_arg, app.label)
+                        } else {
+                            appString(R.string.install_installing_split_arg, app.label, app.totalApkCount)
+                        }
+                    )
             )
         }
         viewModelScope.launch {
-            val apkFile =
-                try {
-                    exporter.exportSingleApk(app)
-                } catch (error: Throwable) {
-                    if (error is CancellationException) throw error
-                    DiagnosticLogger.record(
-                        module = DiagnosticModule.Apps,
-                        operation = appString(R.string.localapps_op_export),
-                        target = app.packageName,
-                        message = appString(R.string.localapps_export_failed),
-                        suggestion =
-                            error.message ?: appString(R.string.localapps_export_failed_hint),
-                        cause = error,
-                    )
-                    state.update { snapshot ->
-                        snapshot.copy(
-                            operationStatus =
-                                OperationStatus.Failed(
-                                    text = appString(R.string.localapps_export_failed),
-                                    suggestion =
-                                        error.message
-                                            ?: appString(R.string.localapps_export_failed_hint),
-                                )
-                        )
-                    }
-                    return@launch
-                }
-
-            state.update { snapshot ->
-                snapshot.copy(
-                    operationStatus =
-                        OperationStatus.Running(
-                            appString(R.string.common_installing_arg, app.label)
-                        )
-                )
-            }
             try {
-                when (
-                    val result =
-                        adbRepository.install(apkFile) { transferred, total ->
+                val result =
+                    if (app.isSingleApk) {
+                        val sourceFile = File(app.sourcePath)
+                        require(sourceFile.isFile && sourceFile.canRead()) {
+                            appString(R.string.localapps_cannot_read_apk)
+                        }
+                        adbRepository.install(sourceFile) { transferred, total ->
                             state.update { snapshot ->
                                 snapshot.copy(
                                     operationStatus =
@@ -188,7 +163,19 @@ class LocalAppsViewModel(
                                 )
                             }
                         }
-                ) {
+                    } else {
+                        val apkFiles =
+                            (listOf(app.sourcePath) + app.splitPaths)
+                                .map(::File)
+                                .onEach { file ->
+                                    require(file.isFile && file.canRead()) {
+                                        appString(R.string.localapps_cannot_read_apk)
+                                    }
+                                }
+                        adbRepository.installMultiple(apkFiles, app.label)
+                    }
+
+                when (result) {
                     is AdbOperationResult.Success -> {
                         state.update { snapshot ->
                             snapshot.copy(
@@ -229,8 +216,6 @@ class LocalAppsViewModel(
                             )
                     )
                 }
-            } finally {
-                apkFile.delete()
             }
         }
     }

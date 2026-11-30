@@ -35,14 +35,27 @@ class LocalAppExporter(
                 .map { appInfo ->
                     val source = appInfo.sourceDir.orEmpty()
                     val sourceFile = File(source)
-                    val splitCount = appInfo.splitSourceDirs?.size ?: 0
+                    val splitFiles =
+                        appInfo.splitSourceDirs
+                            ?.map(::File)
+                            .orEmpty()
+                    val baseReadable = sourceFile.isFile && sourceFile.canRead()
+                    val allSplitsReadable = splitFiles.all { it.isFile && it.canRead() }
+                    val isSingle = splitFiles.isEmpty() && sourceFile.extension.equals("apk", ignoreCase = true)
+                    val totalSize =
+                        if (baseReadable && allSplitsReadable) {
+                            sourceFile.length() + splitFiles.sumOf { it.length() }
+                        } else {
+                            0L
+                        }
                     LocalInstalledApp(
                         packageName = appInfo.packageName,
                         label = appInfo.loadLabel(packageManager).toString().ifBlank { appInfo.packageName },
                         sourcePath = source,
                         versionName = versionName(appInfo.packageName),
-                        isSingleApk = splitCount == 0 && sourceFile.extension.equals("apk", ignoreCase = true),
-                        apkSizeBytes = sourceFile.takeIf { it.isFile && it.canRead() }?.length() ?: 0L,
+                        isSingleApk = isSingle,
+                        apkSizeBytes = totalSize,
+                        splitPaths = if (allSplitsReadable) splitFiles.map { it.absolutePath } else emptyList(),
                     )
                 }
                 .sortedWith(
