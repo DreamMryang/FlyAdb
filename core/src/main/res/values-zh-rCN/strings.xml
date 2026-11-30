@@ -755,8 +755,6 @@
     <string name="settings_dynamic_color_desc">跟随系统壁纸自动调整主题强调色（Android 12+）</string>
     <string name="settings_recent_cleared">已清理最近设备记录</string>
     <string name="settings_developer_options_title">开发者选项</string>
-    <string name="settings_developer_options_enabled">已开启</string>
-    <string name="settings_developer_options_disabled">未开启</string>
     <string name="settings_developer_guide_title">开发者选项引导</string>
     <string name="settings_developer_guide_desc">若已开启开发者选项，可直接点击下方「前往开发者选项」；若尚未开启，请按以下步骤操作：</string>
     <string name="settings_developer_guide_steps">1. 点击下方「前往关于手机」。\n2. 找到「版本号」（部分系统为软件版本/系统版本）并连续点击 7 次。\n3. 根据提示输入锁屏密码，直到出现「您已处于开发者模式」。\n4. 返回 FlyAdb 后点击「前往开发者选项」即可。</string>

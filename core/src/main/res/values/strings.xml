@@ -755,8 +755,6 @@
     <string name="settings_dynamic_color_desc">Adapt accent colors to system wallpaper (Android 12+)</string>
     <string name="settings_recent_cleared">Recent devices cleared</string>
     <string name="settings_developer_options_title">Developer options</string>
-    <string name="settings_developer_options_enabled">Enabled</string>
-    <string name="settings_developer_options_disabled">Not enabled</string>
     <string name="settings_developer_guide_title">Developer Options Guide</string>
     <string name="settings_developer_guide_desc">If Developer options are already enabled, tap \"Go to Developer options\" below. Otherwise, follow these steps to turn them on:</string>
     <string name="settings_developer_guide_steps">1. Tap \"Go to About phone\" below.\n2. Find \"Build number\" (or OS/software version) and tap it 7 times.\n3. Enter your lock screen PIN if prompted until \"You are now a developer!\" appears.\n4. Return to FlyAdb and tap \"Go to Developer options\".</string>
