@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Android head antennae -->
+    <path
+        android:pathData="M46.8,40.1 L48.9,42.8 M61.2,40.1 L59.1,42.8"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.2" />
+
+    <!-- Android head dome with transparent eye cutouts -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M43.1,50.2 A10.9,9.0 0 0,1 64.9,50.2 Z M49.1,45.6 A1.2,1.2 0 1,0 49.1,48.0 A1.2,1.2 0 1,0 49.1,45.6 Z M58.9,45.6 A1.2,1.2 0 1,0 58.9,48.0 A1.2,1.2 0 1,0 58.9,45.6 Z" />
+
+    <!-- Terminal window frame -->
+    <path
+        android:pathData="M40.2,51.4 H67.8 A2,2 0 0,1 69.8,53.4 V66.3 A2,2 0 0,1 67.8,68.3 H40.2 A2,2 0 0,1 38.2,66.3 V53.4 A2,2 0 0,1 40.2,51.4 Z"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.7" />
+
+    <!-- Terminal prompt ">_" -->
+    <path
+        android:pathData="M45.5,56.6 L49.2,59.9 L45.5,63.3 M52.0,63.0 H59.7"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.7" />
+</vector>

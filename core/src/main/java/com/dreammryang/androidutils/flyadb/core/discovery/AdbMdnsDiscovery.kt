@@ -1,0 +1,57 @@
+package com.dreammryang.androidutils.flyadb.core.discovery
+
+import androidx.annotation.StringRes
+import com.dreammryang.androidutils.flyadb.core.R
+import kotlinx.coroutines.flow.StateFlow
+
+enum class AdbMdnsServiceType(
+    @param:StringRes val labelRes: Int,
+    @param:StringRes val actionLabelRes: Int,
+) {
+    Pairing(
+        labelRes = R.string.mdns_service_pairing_label,
+        actionLabelRes = R.string.mdns_service_pairing_action,
+    ),
+    Connect(
+        labelRes = R.string.mdns_service_connect_label,
+        actionLabelRes = R.string.mdns_service_connect_action,
+    ),
+    Legacy(
+        labelRes = R.string.mdns_service_legacy_label,
+        actionLabelRes = R.string.mdns_service_connect_action,
+    ),
+}
+
+data class AdbMdnsEndpoint(
+    val name: String,
+    val host: String,
+    val port: Int,
+    val type: AdbMdnsServiceType,
+) {
+    val id: String = "${type.name}:$host:$port"
+    val endpoint: String = "$host:$port"
+}
+
+data class AdbMdnsDiscoveryState(
+    val running: Boolean = false,
+    val endpoints: List<AdbMdnsEndpoint> = emptyList(),
+    val error: String? = null,
+)
+
+interface AdbMdnsDiscovery {
+    val state: StateFlow<AdbMdnsDiscoveryState>
+
+    fun start(types: Set<AdbMdnsServiceType> = AdbMdnsServiceType.entries.toSet())
+
+    fun stop()
+
+    /** 短时只扫连接服务；超时或取消后必定 stop，避免常驻耗电。 */
+    suspend fun findConnectPort(
+        host: String,
+        timeoutMs: Long = DefaultConnectLookupTimeoutMs,
+    ): Int?
+
+    companion object {
+        const val DefaultConnectLookupTimeoutMs = 2_500L
+    }
+}
