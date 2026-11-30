@@ -24,5 +24,3 @@ keystore/
 # OS generated files
 .DS_Store
 Thumbs.db
-
-/release_notes.md
