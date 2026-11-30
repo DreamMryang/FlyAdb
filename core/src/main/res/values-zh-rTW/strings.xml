@@ -754,6 +754,16 @@
     <string name="settings_dynamic_color_title">動態桌布取色</string>
     <string name="settings_dynamic_color_desc">跟隨系統桌布自動調整主題強調色（Android 12+）</string>
     <string name="settings_recent_cleared">已清除最近裝置記錄</string>
+    <string name="settings_developer_options_title">開發者選項</string>
+    <string name="settings_developer_options_enabled">已開啟</string>
+    <string name="settings_developer_options_disabled">未開啟</string>
+    <string name="settings_developer_guide_title">開啟開發者選項引導</string>
+    <string name="settings_developer_guide_desc">偵測到目前裝置尚未開啟開發者選項，開啟後可使用本機無線偵錯、USB 偵錯等功能：</string>
+    <string name="settings_developer_guide_steps">1. 點擊下方「前往關於手機」。\n2. 找到「版本號碼」（部分系統為軟體版本/系統版本）並連續點擊 7 次。\n3. 依提示輸入螢幕鎖定密碼，直到出現「您已處於開發者模式」。\n4. 返回 FlyAdb 即可直接進入開發者選項。</string>
+    <string name="settings_developer_guide_go_about">前往關於手機</string>
+    <string name="settings_developer_guide_try_open">直接嘗試開啟</string>
+    <string name="settings_developer_open_failed">無法直接跳轉開發者選項，已為您開啟系統設定。</string>
+    <string name="settings_system_settings_open_failed">無法開啟系統設定頁面。</string>
 
     <!-- UI Refactoring: Home & Recent Devices -->
     <string name="home_connected_hero_label">目前已連線</string>

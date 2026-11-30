@@ -17,8 +17,8 @@ val compileAppProbe = tasks.register<JavaCompile>("compileAppProbe") {
     source = fileTree("src/probe/java") { include("*.java") }
     classpath = files(androidComponents.sdkComponents.bootClasspath)
     destinationDirectory = probeClasses
-    sourceCompatibility = "8"
-    targetCompatibility = "8"
+    sourceCompatibility = "21"
+    targetCompatibility = "21"
     options.encoding = "UTF-8"
 }
 val dexAppProbe = tasks.register<JavaExec>("dexAppProbe") {
@@ -50,11 +50,11 @@ android {
         applicationId = "com.dreammryang.androidutils.flyadb"
         minSdk = 24
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
     }
 
-    val keystoreFile = rootProject.file("keystore/release-keystore.jks")
+    val keystoreFile = rootProject.file("keystore/FlyAdb-release-keystore.jks")
     if (keystoreFile.exists()) {
         signingConfigs {
             getByName("debug") {

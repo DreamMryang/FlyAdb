@@ -90,6 +90,7 @@ object AppIcons {
     val Info = icon("Info", "M12 3 A9 9 0 1 0 12 21 A9 9 0 1 0 12 3 M12 16 V12 M12 8 H12.01")
     val Warning = icon("Warning", "M10.29 3.86 L1.82 18 A2 2 0 0 0 3.54 21 H20.46 A2 2 0 0 0 22.18 18 L13.71 3.86 A2 2 0 0 0 10.29 3.86 Z M12 9 V13 M12 17 H12.01")
     val CheckCircle = icon("CheckCircle", "M22 11.08 V12 A10 10 0 1 1 16.07 2.86 M22 4 L12 14.01 L9 11.01")
+    val Code = icon("Code", "M16 18 L22 12 L16 6 M8 6 L2 12 L8 18")
 
     private fun icon(name: String, path: String): ImageVector = ImageVector.Builder(
         name = name,

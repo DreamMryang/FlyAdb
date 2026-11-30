@@ -1,6 +1,10 @@
 package com.dreammryang.androidutils.flyadb.ui.settings
 
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
 import android.os.Build
+import android.provider.Settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +28,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
@@ -38,6 +43,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,6 +64,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dreammryang.androidutils.flyadb.core.R
@@ -114,14 +123,58 @@ private fun SettingsContent(
     onDiagnosticsClick: () -> Unit,
 ) {
     val configuration = LocalConfiguration.current
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val uriHandler = LocalUriHandler.current
     var language by remember(configuration) { mutableStateOf(AppLanguage.current()) }
     var editing by rememberSaveable { mutableStateOf<SettingField?>(null) }
+    var showDeveloperGuideDialog by rememberSaveable { mutableStateOf(false) }
+    var developerOptionsEnabled by remember(context) { mutableStateOf(isDeveloperOptionsEnabled(context)) }
     var languageMenuExpanded by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val clearedMsg = stringResource(R.string.settings_recent_cleared)
     val projectUrl = stringResource(R.string.settings_project_url)
+    val devOpenFailedMsg = stringResource(R.string.settings_developer_open_failed)
+    val systemOpenFailedMsg = stringResource(R.string.settings_system_settings_open_failed)
+
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val enabledNow = isDeveloperOptionsEnabled(context)
+                developerOptionsEnabled = enabledNow
+                if (enabledNow) {
+                    showDeveloperGuideDialog = false
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    fun showSettingsSnackbar(message: String) {
+        scope.launch {
+            snackbarHostState.showSnackbar(
+                message = message,
+                duration = SnackbarDuration.Short,
+            )
+        }
+    }
+
+    fun openDeveloperOptions() {
+        if (!launchSystemSettings(context, Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) {
+            val openedFallback = launchSystemSettings(context, Settings.ACTION_SETTINGS)
+            showSettingsSnackbar(if (openedFallback) devOpenFailedMsg else systemOpenFailedMsg)
+        }
+    }
+
+    fun openAboutPhoneSettings() {
+        if (!launchSystemSettings(context, Settings.ACTION_DEVICE_INFO_SETTINGS)) {
+            if (!launchSystemSettings(context, Settings.ACTION_SETTINGS)) {
+                showSettingsSnackbar(systemOpenFailedMsg)
+            }
+        }
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -247,17 +300,35 @@ private fun SettingsContent(
             item(key = "group-connection") {
                 SectionCard(verticalSpacing = 8.dp) {
                     SectionHeader(title = stringResource(R.string.settings_group_connection))
-                    SettingField.entries.forEachIndexed { index, field ->
+                    SettingField.entries.forEach { field ->
                         SettingRow(
                             icon = field.icon,
                             title = stringResource(field.titleRes),
                             value = field.displayValue(uiState),
                             onClick = { editing = field },
                         )
-                        if (index < SettingField.entries.lastIndex) {
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                     }
+                    SettingRow(
+                        icon = AppIcons.Code,
+                        title = stringResource(R.string.settings_developer_options_title),
+                        value = stringResource(
+                            if (developerOptionsEnabled) {
+                                R.string.settings_developer_options_enabled
+                            } else {
+                                R.string.settings_developer_options_disabled
+                            },
+                        ),
+                        onClick = {
+                            val enabledNow = isDeveloperOptionsEnabled(context)
+                            developerOptionsEnabled = enabledNow
+                            if (enabledNow) {
+                                openDeveloperOptions()
+                            } else {
+                                showDeveloperGuideDialog = true
+                            }
+                        },
+                    )
                 }
             }
 
@@ -337,6 +408,104 @@ private fun SettingsContent(
             },
         )
     }
+
+    if (showDeveloperGuideDialog) {
+        DeveloperOptionsGuideDialog(
+            onDismiss = { showDeveloperGuideDialog = false },
+            onGoToAboutPhone = {
+                showDeveloperGuideDialog = false
+                openAboutPhoneSettings()
+            },
+            onTryOpenDeveloper = {
+                showDeveloperGuideDialog = false
+                openDeveloperOptions()
+            },
+        )
+    }
+}
+
+@Composable
+private fun DeveloperOptionsGuideDialog(
+    onDismiss: () -> Unit,
+    onGoToAboutPhone: () -> Unit,
+    onTryOpenDeveloper: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_developer_guide_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = stringResource(R.string.settings_developer_guide_desc),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    text = stringResource(R.string.settings_developer_guide_steps),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    OutlinedButton(onClick = onTryOpenDeveloper) {
+                        Text(stringResource(R.string.settings_developer_guide_try_open))
+                    }
+                }
+            }
+        },
+        dismissButton = {
+            OutlinedButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        },
+        confirmButton = {
+            Button(onClick = onGoToAboutPhone) {
+                Text(stringResource(R.string.settings_developer_guide_go_about))
+            }
+        },
+    )
+}
+
+@Suppress("DEPRECATION")
+private fun isDeveloperOptionsEnabled(context: Context): Boolean {
+    val resolver = context.contentResolver
+    val globalDevEnabled = runCatching {
+        Settings.Global.getInt(resolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) != 0
+    }.getOrDefault(false)
+    if (globalDevEnabled) return true
+
+    // 部分定制 ROM（如小米 MIUI/HyperOS）可能写入 Secure 表，或仅在开启 USB/无线调试后可识别
+    val secureDevEnabled = runCatching {
+        Settings.Secure.getInt(resolver, Settings.Secure.DEVELOPMENT_SETTINGS_ENABLED, 0) != 0
+    }.getOrDefault(false)
+    if (secureDevEnabled) return true
+
+    val adbEnabled = runCatching {
+        Settings.Global.getInt(resolver, Settings.Global.ADB_ENABLED, 0) != 0
+    }.getOrDefault(false)
+    if (adbEnabled) return true
+
+    val secureAdbEnabled = runCatching {
+        Settings.Secure.getInt(resolver, Settings.Secure.ADB_ENABLED, 0) != 0
+    }.getOrDefault(false)
+    if (secureAdbEnabled) return true
+
+    return runCatching {
+        Settings.Global.getInt(resolver, "adb_wifi_enabled", 0) != 0
+    }.getOrDefault(false)
+}
+
+private fun launchSystemSettings(context: Context, action: String): Boolean {
+    val intent = Intent(action).apply {
+        if (context !is Activity) {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    }
+    return runCatching {
+        context.startActivity(intent)
+        true
+    }.getOrDefault(false)
 }
 
 @Composable

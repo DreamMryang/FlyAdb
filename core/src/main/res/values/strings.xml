@@ -754,6 +754,16 @@
     <string name="settings_dynamic_color_title">Dynamic Wallpaper Color</string>
     <string name="settings_dynamic_color_desc">Adapt accent colors to system wallpaper (Android 12+)</string>
     <string name="settings_recent_cleared">Recent devices cleared</string>
+    <string name="settings_developer_options_title">Developer options</string>
+    <string name="settings_developer_options_enabled">Enabled</string>
+    <string name="settings_developer_options_disabled">Not enabled</string>
+    <string name="settings_developer_guide_title">Enable Developer Options</string>
+    <string name="settings_developer_guide_desc">Developer options are not enabled on this device yet. Follow these steps to turn them on for wireless/USB debugging:</string>
+    <string name="settings_developer_guide_steps">1. Tap \"Go to About phone\" below.\n2. Find \"Build number\" (or OS/software version) and tap it 7 times.\n3. Enter your lock screen PIN if prompted until \"You are now a developer!\" appears.\n4. Return to FlyAdb to jump directly into Developer options.</string>
+    <string name="settings_developer_guide_go_about">Go to About phone</string>
+    <string name="settings_developer_guide_try_open">Try opening anyway</string>
+    <string name="settings_developer_open_failed">Unable to open Developer options directly. Opened System Settings instead.</string>
+    <string name="settings_system_settings_open_failed">Unable to open System Settings on this device.</string>
 
     <!-- UI Refactoring: Home & Recent Devices -->
     <string name="home_connected_hero_label">Active Session</string>
