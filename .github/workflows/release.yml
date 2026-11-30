@@ -54,19 +54,25 @@ jobs:
           APK_PATH=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
           cp "$APK_PATH" "FlyAdb-${TAG_NAME}.apk"
 
-      - name: Extract Release Notes from Tag
+      - name: Extract Release Notes from CHANGELOG.md
         id: release_notes
         run: |
           TAG_NAME=${GITHUB_REF_NAME}
-          OBJ_TYPE=$(git cat-file -t "refs/tags/${TAG_NAME}" 2>/dev/null || true)
-          if [ "$OBJ_TYPE" = "tag" ]; then
-            git tag -l --format='%(contents)' "$TAG_NAME" > release_body.md
-            if [ -s release_body.md ]; then
+          if [ -f CHANGELOG.md ]; then
+            awk -v tag="$TAG_NAME" '
+              $0 ~ "^## (\\[)?" tag "(\\]|[[:space:]]|$)" { found=1; next }
+              found && /^## / { exit }
+              found { print }
+            ' CHANGELOG.md > release_body.md
+            if grep -q '[^[:space:]]' release_body.md; then
+              echo "Extracted release notes for ${TAG_NAME} from CHANGELOG.md:"
+              cat release_body.md
               echo "has_notes=true" >> "$GITHUB_OUTPUT"
               echo "body_path=release_body.md" >> "$GITHUB_OUTPUT"
               exit 0
             fi
           fi
+          echo "No matching section for ${TAG_NAME} in CHANGELOG.md; falling back to generated release notes."
           echo "has_notes=false" >> "$GITHUB_OUTPUT"
           echo "body_path=" >> "$GITHUB_OUTPUT"
 
